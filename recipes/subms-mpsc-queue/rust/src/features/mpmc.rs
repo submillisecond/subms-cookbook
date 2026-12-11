@@ -13,14 +13,21 @@ use std::cell::UnsafeCell;
 use std::mem::MaybeUninit;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
+/// Every consumer CASes `head`, every producer CASes `tail`, and every lost
+/// CAS bumps `cas_retries`. Sharing a line would turn the two ends into one
+/// contended word and drag `mask` and `slots`, read on every call, along with
+/// them. 128 bytes covers the adjacent-line prefetcher and Apple silicon.
+#[repr(align(128))]
+struct Padded<A>(A);
+
 /// Bounded MPMC ring queue. Capacity is rounded up to the next power
 /// of two (minimum 2).
 pub struct MpmcQueue<T> {
     mask: usize,
     slots: Box<[Slot<T>]>,
-    head: AtomicUsize,
-    tail: AtomicUsize,
-    cas_retries: AtomicU64,
+    head: Padded<AtomicUsize>,
+    tail: Padded<AtomicUsize>,
+    cas_retries: Padded<AtomicU64>,
 }
 
 struct Slot<T> {
@@ -44,9 +51,9 @@ impl<T> MpmcQueue<T> {
         Self {
             mask: cap - 1,
             slots: slots.into_boxed_slice(),
-            head: AtomicUsize::new(0),
-            tail: AtomicUsize::new(0),
-            cas_retries: AtomicU64::new(0),
+            head: Padded(AtomicUsize::new(0)),
+            tail: Padded(AtomicUsize::new(0)),
+            cas_retries: Padded(AtomicU64::new(0)),
         }
     }
 
@@ -56,31 +63,31 @@ impl<T> MpmcQueue<T> {
 
     /// Monotonic count of slots ever claimed by producers.
     pub fn producer_index(&self) -> usize {
-        self.tail.load(Ordering::Acquire)
+        self.tail.0.load(Ordering::Acquire)
     }
 
     /// Monotonic count of slots ever claimed by consumers.
     pub fn consumer_index(&self) -> usize {
-        self.head.load(Ordering::Acquire)
+        self.head.0.load(Ordering::Acquire)
     }
 
     /// Total CAS retries (both producers losing tail-CAS and consumers
     /// losing head-CAS). Useful for diagnosing contention; ignored by
     /// the hot path otherwise.
     pub fn cas_retries(&self) -> u64 {
-        self.cas_retries.load(Ordering::Relaxed)
+        self.cas_retries.0.load(Ordering::Relaxed)
     }
 
     /// Multi-producer enqueue. Returns `Err(value)` if the ring is
     /// full.
     pub fn try_enqueue(&self, value: T) -> Result<(), T> {
-        let mut tail = self.tail.load(Ordering::Relaxed);
+        let mut tail = self.tail.0.load(Ordering::Relaxed);
         loop {
             let slot = &self.slots[tail & self.mask];
             let seq = slot.seq.load(Ordering::Acquire);
             let diff = seq.wrapping_sub(tail) as isize;
             if diff == 0 {
-                match self.tail.compare_exchange_weak(
+                match self.tail.0.compare_exchange_weak(
                     tail,
                     tail.wrapping_add(1),
                     Ordering::Relaxed,
@@ -92,27 +99,27 @@ impl<T> MpmcQueue<T> {
                         return Ok(());
                     }
                     Err(t) => {
-                        self.cas_retries.fetch_add(1, Ordering::Relaxed);
+                        self.cas_retries.0.fetch_add(1, Ordering::Relaxed);
                         tail = t;
                     }
                 }
             } else if diff < 0 {
                 return Err(value);
             } else {
-                tail = self.tail.load(Ordering::Relaxed);
+                tail = self.tail.0.load(Ordering::Relaxed);
             }
         }
     }
 
     /// Multi-consumer dequeue. Returns `None` if the ring is empty.
     pub fn try_dequeue(&self) -> Option<T> {
-        let mut head = self.head.load(Ordering::Relaxed);
+        let mut head = self.head.0.load(Ordering::Relaxed);
         loop {
             let slot = &self.slots[head & self.mask];
             let seq = slot.seq.load(Ordering::Acquire);
             let diff = seq.wrapping_sub(head.wrapping_add(1)) as isize;
             if diff == 0 {
-                match self.head.compare_exchange_weak(
+                match self.head.0.compare_exchange_weak(
                     head,
                     head.wrapping_add(1),
                     Ordering::Relaxed,
@@ -125,14 +132,14 @@ impl<T> MpmcQueue<T> {
                         return Some(value);
                     }
                     Err(h) => {
-                        self.cas_retries.fetch_add(1, Ordering::Relaxed);
+                        self.cas_retries.0.fetch_add(1, Ordering::Relaxed);
                         head = h;
                     }
                 }
             } else if diff < 0 {
                 return None;
             } else {
-                head = self.head.load(Ordering::Relaxed);
+                head = self.head.0.load(Ordering::Relaxed);
             }
         }
     }
@@ -150,8 +157,8 @@ impl<T> MpmcQueue<T> {
 
     /// Approximate length.
     pub fn len(&self) -> usize {
-        let h = self.head.load(Ordering::Acquire);
-        let t = self.tail.load(Ordering::Acquire);
+        let h = self.head.0.load(Ordering::Acquire);
+        let t = self.tail.0.load(Ordering::Acquire);
         t.wrapping_sub(h)
     }
 

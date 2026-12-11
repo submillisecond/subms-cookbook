@@ -1,0 +1,25 @@
+{
+  "lang": "rust",
+  "features": {
+    "cache": {
+      "perf": "auxiliary",
+      "perfReason": "flat p99 1600ns, at or below base 15900ns - no hot-path cost",
+      "p99ByStage": {
+        "acquire": 100,
+        "release": 100
+      },
+      "p99Source": "local"
+    },
+    "stats": {
+      "perf": "hot-path",
+      "perfReason": "flat per-op p99 27900ns, above base 15900ns",
+      "p99ByStage": {
+        "acquire": 100,
+        "release": 100,
+        "snapshot": 100
+      },
+      "p99Source": "local"
+    }
+  },
+  "p99_source": "local"
+}

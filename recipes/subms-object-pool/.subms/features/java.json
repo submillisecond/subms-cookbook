@@ -1,0 +1,25 @@
+{
+  "lang": "java",
+  "features": {
+    "cache": {
+      "perf": "auxiliary",
+      "perfReason": "flat p99 12400ns, at or below base 22700ns - no hot-path cost",
+      "p99ByStage": {
+        "acquire": 100,
+        "release": 100
+      },
+      "p99Source": "local"
+    },
+    "stats": {
+      "perf": "hot-path",
+      "perfReason": "flat per-op p99 39500ns, above base 22700ns",
+      "p99ByStage": {
+        "acquire": 100,
+        "release": 100,
+        "snapshot": 200
+      },
+      "p99Source": "local"
+    }
+  },
+  "p99_source": "local"
+}

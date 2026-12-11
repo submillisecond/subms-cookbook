@@ -210,3 +210,28 @@ fn indices_are_monotonic_and_give_lag() {
     assert_eq!(q.consumer_index(), 1);
     assert_eq!(q.producer_index() - q.consumer_index(), q.len());
 }
+
+#[test]
+fn contended_counters_sit_on_separate_lines() {
+    use std::mem::offset_of;
+    let head = offset_of!(MpmcQueue<u64>, head);
+    let tail = offset_of!(MpmcQueue<u64>, tail);
+    let retries = offset_of!(MpmcQueue<u64>, cas_retries);
+    let shared = [
+        offset_of!(MpmcQueue<u64>, mask),
+        offset_of!(MpmcQueue<u64>, slots),
+    ];
+    assert_eq!(std::mem::align_of::<Padded<AtomicUsize>>(), 128);
+    for (a, b) in [(head, tail), (head, retries), (tail, retries)] {
+        assert!(a.abs_diff(b) >= 128, "{a} and {b} share a 128-byte block");
+    }
+    for s in shared {
+        for c in [head, tail, retries] {
+            assert_ne!(
+                s / 128,
+                c / 128,
+                "read-mostly field at {s} shares a block with a counter at {c}"
+            );
+        }
+    }
+}

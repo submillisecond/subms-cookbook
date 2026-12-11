@@ -2,7 +2,6 @@ package com.submillisecond.recipes.mpsc.features;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Multi-consumer extension: bounded MPMC ring with tail-sequence CAS.
@@ -37,9 +36,9 @@ public final class MpmcQueue<T> {
 
     private final int mask;
     private final Slot[] slots;
-    private final AtomicLong head = new AtomicLong(0);
-    private final AtomicLong tail = new AtomicLong(0);
-    private final AtomicLong casRetries = new AtomicLong(0);
+    private final PaddedCounter head = new PaddedCounter();
+    private final PaddedCounter tail = new PaddedCounter();
+    private final PaddedCounter casRetries = new PaddedCounter();
 
     public MpmcQueue(int capacity) {
         int cap = nextPow2(Math.max(2, capacity));
@@ -74,7 +73,7 @@ public final class MpmcQueue<T> {
                     Slot.SEQ.setRelease(slot, t + 1);
                     return true;
                 }
-                casRetries.incrementAndGet();
+                casRetries.increment();
                 t = tail.get();
             } else if (diff < 0) {
                 return false;
@@ -98,7 +97,7 @@ public final class MpmcQueue<T> {
                     Slot.SEQ.setRelease(slot, h + (mask + 1L));
                     return v;
                 }
-                casRetries.incrementAndGet();
+                casRetries.increment();
                 h = head.get();
             } else if (diff < 0) {
                 return null;
@@ -121,12 +120,12 @@ public final class MpmcQueue<T> {
 
     /** Monotonic count of slots ever claimed by producers. */
     public long currentProducerIndex() {
-        return tail.getAcquire();
+        return tail.get();
     }
 
     /** Monotonic count of slots ever claimed by consumers. */
     public long currentConsumerIndex() {
-        return head.getAcquire();
+        return head.get();
     }
 
     public int size() {

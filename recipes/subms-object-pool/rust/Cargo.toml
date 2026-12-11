@@ -1,0 +1,61 @@
+[package]
+name = "subms-object-pool"
+version = "0.10.0"
+edition = "2024"
+rust-version = "1.85"
+authors = ["Kieran Smith <oss@submillisecond.com>"]
+description = "submillisecond.com cookbook recipe - memory: subms-object-pool. Bounded lock-free object pool over preallocated slots: a Treiber free list of slot indices with a generation tag in the head word against ABA, RAII handles, and exhaustion handed back to the caller."
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+homepage = "https://www.submillisecond.com/cookbook/recipes/subms-object-pool"
+documentation = "https://www.submillisecond.com/cookbook/recipes/subms-object-pool"
+repository = "https://github.com/submillisecond/subms-cookbook/tree/main/recipes/subms-object-pool"
+keywords = ["pool", "free-list", "lock-free", "treiber", "subms"]
+categories = ["memory-management", "concurrency"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lib]
+name = "subms_object_pool"
+path = "src/lib.rs"
+
+[[example]]
+name = "perf_main"
+required-features = ["harness"]
+
+[[example]]
+name = "perf_features"
+required-features = ["harness", "cache", "stats"]
+
+[[example]]
+name = "vs_heap"
+required-features = ["harness", "cache"]
+
+[features]
+default = []
+
+# Bench-harness wiring: `SubMsRecipe` impl, perf_main example and the
+# `sub_millisecond_bench` integration test.
+harness = ["dep:subms"]
+
+# ----- Opt-in feature catalog -----
+# The base pool is one shared free list. Each feature lives in
+# src/features/<name>.rs behind its own gate.
+#
+#   subms-object-pool = { version = "0.10.0", features = ["cache"] }
+#
+# `cache` - PoolCache: a per-thread magazine of free slot indices in front of
+#           the shared list. Acquire and release touch only the magazine; it
+#           trades half its contents with the shared list in one CAS when it
+#           runs dry or fills.
+# `stats` - ObjectPool::with_stats: counters for shared-list traffic, failed
+#           CAS attempts, exhaustion and the high-water mark of slots out.
+cache = []
+stats = []
+
+# Every std-only capability at once, for the coverage gate.
+full = ["cache", "stats"]
+
+[dependencies]
+subms = { version = "0.9.4", optional = true }

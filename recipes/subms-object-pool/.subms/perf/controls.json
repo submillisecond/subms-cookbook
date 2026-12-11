@@ -1,0 +1,5 @@
+{
+  "cpu_pin": "multi",
+  "cores": 2,
+  "reason": "Multi-threaded: the bench runs 4 worker threads against one shared free-list head, and the head's cache line moving between cores is the cost being measured. On the `single` default all 4 timeshare one core and never contend, so the capture would report an uncontended pool. 4 threads on 2 cores is still 2x oversubscribed, so the fleet capture measures contended acquire and release with scheduler interleaving, and the claim is stated against that workload."
+}

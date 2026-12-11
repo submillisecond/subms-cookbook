@@ -58,12 +58,14 @@ jobs:
           - subms-lsm-tree
           - subms-merge-iterator
           - subms-mpsc-queue
+          - subms-object-pool
           - subms-rate-limiter
           - subms-segment-reader
           - subms-seqlock
           - subms-spsc-ring-buffer
           - subms-timer-wheel
           - subms-treap
+          - subms-tsc-clock
     defaults:
       run:
         working-directory: recipes/${{ matrix.recipe }}/rust
@@ -177,12 +179,14 @@ jobs:
           - subms-lsm-tree
           - subms-merge-iterator
           - subms-mpsc-queue
+          - subms-object-pool
           - subms-rate-limiter
           - subms-segment-reader
           - subms-seqlock
           - subms-spsc-ring-buffer
           - subms-timer-wheel
           - subms-treap
+          - subms-tsc-clock
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v5

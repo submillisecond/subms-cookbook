@@ -1,0 +1,40 @@
+[package]
+name = "subms-tsc-clock"
+version = "0.10.0"
+edition = "2024"
+rust-version = "1.85"
+authors = ["Kieran Smith <oss@submillisecond.com>"]
+description = "submillisecond.com cookbook recipe - timing: subms-tsc-clock. Calibrated x86 TSC clock (rdtsc / lfence+rdtsc / rdtscp) with an error bound and a monotonic fallback."
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+homepage = "https://www.submillisecond.com/cookbook/recipes/subms-tsc-clock"
+documentation = "https://www.submillisecond.com/cookbook/recipes/subms-tsc-clock"
+repository = "https://github.com/submillisecond/subms-cookbook/tree/main/recipes/subms-tsc-clock"
+keywords = ["rdtsc", "tsc", "clock", "latency", "subms"]
+categories = ["date-and-time", "hardware-support"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lib]
+name = "subms_tsc_clock"
+path = "src/lib.rs"
+
+[[example]]
+name = "perf_main"
+required-features = ["harness"]
+
+[features]
+default = []
+
+# The bench harness wiring: `Recipe` impl, `perf_main` example, and
+# `sub_millisecond_bench` integration test. End users leave this off.
+harness = ["dep:subms"]
+
+# No opt-in feature catalog: the clock is one type. `full` exists so the
+# coverage gate command (`cargo tarpaulin --features full --lib`) is the same
+# across recipes.
+full = []
+
+[dependencies]
+subms = { version = "0.9.4", optional = true }
